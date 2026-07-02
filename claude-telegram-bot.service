@@ -1,0 +1,21 @@
+[Unit]
+Description=Claude Telegram Bot
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Replace with the Linux user that should run the bot (needed for %h to resolve its home dir)
+User=your_username
+WorkingDirectory=%h/claude-telegram-bot
+EnvironmentFile=%h/claude-telegram-bot/.env
+ExecStart=/usr/bin/python3 %h/claude-telegram-bot/bot.py
+StandardOutput=append:%h/claude-telegram-bot/data/bot.log
+StandardError=append:%h/claude-telegram-bot/data/bot.log
+Restart=always
+RestartSec=5
+Environment=HOME=%h
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = [
+    # Benign: claude_runner fires a background subprocess-reap task that can
+    # outlive a short-lived test event loop; harmless outside of tests.
+    "ignore::pytest.PytestUnraisableExceptionWarning",
+]

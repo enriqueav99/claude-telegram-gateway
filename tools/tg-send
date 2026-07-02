@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Send a file as a Telegram document to all allowed users of the Claude bot.
+# Usage: tg-send <file> [caption]
+#
+# This script is auto-installed to ~/bin/tg-send by the bot on startup.
+# Claude can call it to send generated files (scripts, CSVs, images...) to the user.
+set -euo pipefail
+
+FILE="${1:-}"
+CAPTION="${2:-}"
+if [[ -z "$FILE" ]]; then
+    echo "Usage: tg-send <file> [caption]" >&2
+    exit 1
+fi
+if [[ ! -f "$FILE" ]]; then
+    echo "ERROR: file not found: $FILE" >&2
+    exit 1
+fi
+
+# Locate the bot's .env: explicit override, default install dir, or repo-relative
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+for CANDIDATE in \
+    "${CLAUDE_BOT_DIR:-}/.env" \
+    "$HOME/claude-telegram-bot/.env" \
+    "$(dirname "$SCRIPT_DIR")/.env"; do
+    if [[ -f "$CANDIDATE" ]]; then
+        ENV_FILE="$CANDIDATE"
+        break
+    fi
+done
+
+if [[ -z "${ENV_FILE:-}" ]]; then
+    echo "ERROR: bot .env not found" >&2
+    exit 1
+fi
+
+TOKEN=$(grep -m1 '^TELEGRAM_BOT_TOKEN=' "$ENV_FILE" | cut -d= -f2-)
+USERS=$(grep -m1 '^ALLOWED_USERS=' "$ENV_FILE" | cut -d= -f2-)
+
+for CHAT_ID in $(echo "$USERS" | tr ',' ' '); do
+    curl -s -X POST "https://api.telegram.org/bot${TOKEN}/sendDocument" \
+        -F "chat_id=${CHAT_ID}" \
+        -F "document=@${FILE}" \
+        -F "caption=${CAPTION}" \
+        -o /dev/null
+done
+echo "sent: $FILE"

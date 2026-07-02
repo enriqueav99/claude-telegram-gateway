@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Send a Telegram message to all allowed users of the Claude bot.
+# Usage: tg-notify "Your message here"
+#
+# This script is auto-installed to ~/bin/tg-notify by the bot on startup.
+# Claude can call it to proactively notify you when a long task finishes.
+set -euo pipefail
+
+MSG="${1:-}"
+if [[ -z "$MSG" ]]; then
+    echo "Usage: tg-notify <message>" >&2
+    exit 1
+fi
+
+# Locate the bot's .env: explicit override, default install dir, or repo-relative
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+for CANDIDATE in \
+    "${CLAUDE_BOT_DIR:-}/.env" \
+    "$HOME/claude-telegram-bot/.env" \
+    "$(dirname "$SCRIPT_DIR")/.env"; do
+    if [[ -f "$CANDIDATE" ]]; then
+        ENV_FILE="$CANDIDATE"
+        break
+    fi
+done
+
+if [[ -z "${ENV_FILE:-}" ]]; then
+    echo "ERROR: bot .env not found" >&2
+    exit 1
+fi
+
+TOKEN=$(grep -m1 '^TELEGRAM_BOT_TOKEN=' "$ENV_FILE" | cut -d= -f2-)
+USERS=$(grep -m1 '^ALLOWED_USERS=' "$ENV_FILE" | cut -d= -f2-)
+
+for CHAT_ID in $(echo "$USERS" | tr ',' ' '); do
+    curl -s -X POST "https://api.telegram.org/bot${TOKEN}/sendMessage" \
+        --data-urlencode "chat_id=${CHAT_ID}" \
+        --data-urlencode "text=${MSG}" \
+        -o /dev/null
+done
